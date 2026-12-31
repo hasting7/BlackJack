@@ -24,13 +24,13 @@ This document provides instructions on how to set up and play the Blackjack game
 - [x] Seat 0 should not be treated as "all seats" in `done_dealing`
 
 ### 4. UI
-- [ ] Add Hit, Stand, Double and Ready buttons
-- [ ] Show server errors such as a rejected bet
-- [ ] Allow closing the window during a hand
-- [ ] Add a resizable layout and a join screen
+- [x] Add Hit, Stand, Double and Ready buttons
+- [x] Show server errors such as a rejected bet
+- [x] Allow closing the window during a hand
+- [x] Add a resizable layout and a join screen
 
 ### 5. Setup and cleanup
-- [ ] Fix the run instructions (script name, `B` to bet, what `R` does)
+- [x] Fix the run instructions (script name, `B` to bet, what `R` does)
 - [ ] Add tests (rules and server are covered, run `python3 -m unittest`)
 - [ ] Separate build tools from runtime requirements
 
@@ -122,7 +122,7 @@ If you do not have Python installed, you can download it from the official site:
 
 ### Running the Game
 
-1. After completing the setup, **run the game** by executing the `VisualBoard.py` script:
+1. After completing the setup, **run the game** by executing the `VisualizedBoard.py` script:
    - For Windows or Mac, simply run:
      ```sh
      python VisualizedBoard.py
@@ -143,15 +143,26 @@ The client and server must be on the same version.
 - If your connection drops, the game reconnects by itself. Your seat and money are held for 45 seconds, and you stand on any turn that comes up meanwhile.
 - If you closed the game, rejoin with the `--token` command it printed in the terminal.
 
+### Joining
+
+Fill in the join screen with your name and the server, or pass a name to skip it:
+
+```sh
+python VisualizedBoard.py YourName
+```
+
 ### Game Controls
 
-Once the game is running, you can interact with it using the following keybindings:
+Every action has a button under the table. Only the ones you can use right now are enabled.
 
-- **Q**: Leave the game
-- **Spacebar**: Ready or Hit (draw a card)
+- **B**: Place the bet made up with the chips (bet $0 to take it back)
+- **Spacebar**: Ready before a hand, Hit during one
 - **S**: Stand (end your turn)
 - **D**: Double (double your bet and draw one more card)
-- **R**: Reset
+- **R**: Next hand (host only)
+- **Q**: Leave the game. During a hand you are asked first, and your seat is held for 45 seconds
+
+The host also has a **Deal** button to start without waiting for everyone to be ready.
 
 ---
 

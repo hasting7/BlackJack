@@ -114,7 +114,7 @@ class ServerLink(threading.Thread):
 	"""
 	Reads from the server on its own thread, so the window never waits for the network. Reconnects if the line drops.
 
-	updates: ('view', table), ('message', text), ('rejoined', got_old_seat) after a reconnect,
+	updates: ('view', table), ('message', text), ('lost', None), ('rejoined', got_old_seat) after a reconnect,
 	         (CLOSED, None) after leaving, or (None, error) once reconnecting has failed
 	"""
 	def __init__(self, player):
@@ -128,7 +128,7 @@ class ServerLink(threading.Thread):
 				message = self.player.read()
 			except (OSError, ValueError) as e:
 				if self.player.closed.is_set(): return
-				self.updates.put(('message', "Lost connection, reconnecting..."))
+				self.updates.put(('lost', None))
 				if not self.player.reconnect():
 					self.updates.put((None, e))
 					return

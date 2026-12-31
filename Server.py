@@ -203,6 +203,10 @@ class BlackJackServer():
 		if command == BET:
 			amount = message.get('amount')
 			if type(amount) is not int or amount < 0: return INVALID, 'bet must be a whole number'
+			seat = table.players[player.id]
+			if not seat.in_hand:     # say what is wrong with the amount
+				if 0 < amount < table.min_bet: return INVALID, 'the minimum bet is $%d' % table.min_bet
+				if amount > seat.money: return INVALID, 'you only have $%d' % seat.money
 			done = table.bet(player.id, amount)
 		elif command == START: done = table.start_hand()
 		elif command == END: done = self.end_hand()
@@ -302,6 +306,7 @@ class BlackJackServer():
 			'players'      : player_data,
 			'max_players'  : table.max_players,
 			'deck'         : [table.deck.cards_remaining, table.deck.full_deck_size, table.deck.last_hand],
+			'is_host'      : viewer_id == self.host_id,
 		}
 
 

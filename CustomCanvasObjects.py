@@ -42,7 +42,7 @@ class Chip():
 		self.r = r
 
 		self.chip = self.drawer.create_oval(x-r,y-r,x+r,y+r,fill=WHITE,outline=BLACK,width=2,state='hidden')
-		self.value_tag = self.drawer.create_text(x,y, text='', fill=BLACK,font=('Arial',16))
+		self.value_tag = self.drawer.create_text(x,y, text='', fill=BLACK,font=drawer_manager.font(16))
 
 	def reset(self):
 		self.render_updates(0)
