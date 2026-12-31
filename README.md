@@ -18,8 +18,8 @@ This document provides instructions on how to set up and play the Blackjack game
 - [x] Push table updates from the server instead of polling
 
 ### 3. Game rules and state
-- [ ] Blackjack against dealer blackjack should push (it currently pays 2.5x)
-- [ ] Check for dealer blackjack with a ten showing, not only an Ace
+- [x] Blackjack against dealer blackjack should push (it paid 2.5x)
+- [x] Check for dealer blackjack with a ten showing, not only an Ace
 - [x] `toggle_ready` should report success when it works
 - [x] Seat 0 should not be treated as "all seats" in `done_dealing`
 
@@ -31,7 +31,7 @@ This document provides instructions on how to set up and play the Blackjack game
 
 ### 5. Setup and cleanup
 - [ ] Fix the run instructions (script name, `B` to bet, what `R` does)
-- [ ] Add tests
+- [ ] Add tests (rules and server are covered, run `python3 -m unittest`)
 - [ ] Separate build tools from runtime requirements
 
 ---

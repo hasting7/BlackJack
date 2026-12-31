@@ -104,11 +104,9 @@ class BlackJackTable():
 			card = self.deck.draw()
 			self.dealer_hand.append(card)
 
-		if self.dealer_hand[1].name == 'A':
-			hand_value = self.smart_sum(self.dealer_hand)
-			if 21 in hand_value:
-				self.turn = self.max_players - 1
-				# dealer got blackjack
+		# the dealer peeks: with blackjack (ace or ten showing) the hand is over before anyone acts
+		if self.is_blackjack(self.dealer_hand):
+			self.turn = self.max_players - 1
 
 		self.next_turn()
 
@@ -170,6 +168,9 @@ class BlackJackTable():
 
 		return sorted(list(final_possible))
 
+	def is_blackjack(self, hand):
+		return len(hand) == 2 and 21 in self.smart_sum(hand)
+
 	def check_bust(self,hand):
 		total = 0
 		for card in hand:
@@ -222,7 +223,6 @@ class BlackJackTable():
 		return True
 
 	def hit(self, player_id, dealing=False):
-		#FIX THIS, IF ANYONE GETS A BLACKJACK IT CALLS NEXT_TURN AND SKIP THE FIRST PLAYER REGARDLESS
 		if not self.is_allowed(player_id): return False
 
 		card = self.deck.draw()
@@ -302,7 +302,7 @@ class BlackJackTable():
 			if player_id and not self.players[player_id].away:
 				player_obj = self.players[player_id]
 				if player_obj.ready: count_ready += 1
-				if player_obj.money > self.min_bet: count_active += 1
+				if player_obj.money >= self.min_bet: count_active += 1
 
 		if count_ready/(count_active+0.001) >= self.ready_threshold: # this is to get around div by zero
 			self.start_hand()
@@ -337,6 +337,7 @@ class BlackJackTable():
 
 		dealer_hand_value = max(self.smart_sum(self.dealer_hand))
 		self.dealer_bust = self.check_bust(self.dealer_hand)
+		dealer_blackjack = self.is_blackjack(self.dealer_hand)
 
 		# determine payouts
 
@@ -357,11 +358,13 @@ class BlackJackTable():
 
 				# the final pot will equal whatever the player has taken out of their wallet
 
-				got_blackjack = hand_value == 21 and len(player.hand) == 2
+				got_blackjack = self.is_blackjack(player.hand)
 
-
-				if hand_value == 21 and len(player.hand) == 2: # delt blackjack
-					multiplier = 2.5
+				if got_blackjack or dealer_blackjack:
+					# blackjack beats everything but another blackjack, including a 21 made of more cards
+					if got_blackjack and dealer_blackjack: multiplier = 1
+					elif got_blackjack: multiplier = 2.5
+					else: multiplier = 0
 
 				elif hand_value > 21: # player bust 
 					multiplier = 0
