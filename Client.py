@@ -1,5 +1,5 @@
 from includes.StatusCodes import *
-import socket, datetime, sys, json, os, time
+import socket, datetime, sys, json, os, time, threading, queue
 from Cards import terminal_name
 # from VisualisedBoard import App
 
@@ -44,6 +44,45 @@ class Player():
 
 
 		self.server.close()
+
+
+class ServerLink(threading.Thread):
+	"""
+	Does all the talking to the server on its own thread, so a slow reply never stalls the window.
+	Once started, only this thread may use the player's socket.
+
+	actions: put commands to send here
+	updates: (SUCCESS, table view), (CLOSED, None) after leaving, or (None, error) if the connection broke
+	"""
+	def __init__(self, player, view_delta):
+		super().__init__(daemon=True)
+		self.player = player
+		self.view_delta = view_delta
+		self.actions = queue.Queue()
+		self.updates = queue.Queue()
+
+	def run(self):
+		next_view = time.monotonic()
+		try:
+			while True:
+				try:
+					action = self.actions.get(timeout=max(0, next_view - time.monotonic()))
+				except queue.Empty:
+					action = None
+
+				if action:
+					status, content = self.player.take_action(action, None)
+					if status == CLOSED:
+						self.updates.put((CLOSED, None))
+						return
+
+				# poll on schedule, or right after an action so its result shows at once
+				status, content = self.player.take_action(VIEW, None)
+				if status == SUCCESS:
+					self.updates.put((status, content))
+				next_view = time.monotonic() + self.view_delta
+		except (OSError, ValueError) as e:
+			self.updates.put((None, e))
 
 
 def center(text, space):

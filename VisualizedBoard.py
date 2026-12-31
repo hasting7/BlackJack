@@ -1,9 +1,10 @@
 from tkinter import *
 from PIL import Image, ImageTk
+from functools import lru_cache
 from math import sin, cos, radians, sqrt
 from time import sleep, time
 from Cards import Deck, find_card_path
-from Client import Player
+from Client import Player, ServerLink
 from includes.StatusCodes import *
 from includes.VisualConstants import *
 from Animations import *
@@ -12,6 +13,13 @@ from tkinter import messagebox
 import sys
 
 VIEW_DELTA = 0.2
+
+
+# each card face is read from disk and resized once. needs the Tk window to exist
+@lru_cache(maxsize=None)
+def card_image(path):
+	with Image.open(path) as img:
+		return ImageTk.PhotoImage(img.resize((CARD_W,CARD_H)))
 
 
 class App(Tk):
@@ -29,7 +37,7 @@ class App(Tk):
 			raise e
 			exit(1)
 
-		self.action_queue = []
+		self.server_link = ServerLink(self.player_client, VIEW_DELTA)
 		self.ready_to_quit = False
 		self.round_going = True
 		self.animations = []
@@ -96,29 +104,20 @@ class App(Tk):
 			self.user_actions.render_updates(personal_money)
 
 	def start(self):
-		last_view = time()
+		self.server_link.start()
 
 		while not self.ready_to_quit:
 			self.update_idletasks()
 			self.update()
 
-			if len(self.action_queue) != 0:
-				action = self.action_queue.pop(0)
-
-				status, content = self.player_client.take_action(action,None)
-				if status == CLOSED:
-					break
-
-				# take action
-
-			# refresh / process updates
-			time_now = time()
-			if time_now - last_view >= VIEW_DELTA:
-				last_view = time_now
-				status, content = self.player_client.take_action(VIEW,None)
+			# apply whatever the server has sent since the last frame, never wait for it
+			while not self.server_link.updates.empty():
+				status, content = self.server_link.updates.get()
 				if status == SUCCESS:
 					self.render_updates(content)
-
+				else:
+					if status != CLOSED: print("Lost connection to server: %s"%content)
+					self.ready_to_quit = True
 
 			for animation_i in range(len(self.animations) - 1, -1, -1):
 				status = self.animations[animation_i].iterate()
@@ -130,7 +129,7 @@ class App(Tk):
 		self.destroy()
 
 	def do_action(self, action):
-		self.action_queue.append(action)
+		self.server_link.actions.put(action)
 
 class UserActions(Frame):
 	def __init__(self, *args, **kwargs):
@@ -248,7 +247,7 @@ class Table(Canvas):
 		self.tag_lower('table')
 
 	def done_dealing(self, seat=None):
-		if not seat: return sum(self.cards_to_deal) == 0
+		if seat is None: return sum(self.cards_to_deal) == 0
 		return self.cards_to_deal[seat] == 0
 
 
@@ -373,7 +372,7 @@ class Card():
 
 	def discard(self):
 		def on_complete(animation):
-			del animation
+			self.drawer.delete(self.obj)
 
 		inital_pos = self.drawer.coords(self.obj)
 		self.drawer.master.add_animation(
@@ -382,7 +381,7 @@ class Card():
 				self.obj,
 				inital_pos,
 				(W,self.drawer.deck_location[1]),
-				0.75,
+				DISCARD_SPEED,
 				0,
 				None,
 				on_complete,
@@ -416,9 +415,7 @@ class Card():
 		self.drawer.itemconfigure(self.obj, image = self.front_img)
 
 	def assign_front_image(self, path):
-		img = Image.open(path)
-		scaled_img = img.resize((CARD_W,CARD_H))
-		self.front_img = ImageTk.PhotoImage(scaled_img)
+		self.front_img = card_image(path)
 
 class Hand():
 	def __init__(self, drawer_manager, seat, x, y, offset=(35,5)):
@@ -447,20 +444,13 @@ class Hand():
 		for card in self.cards:
 			self.drawer.tag_raise(card)
 
-	def scale_card(self,path):
-		if not path: return None
-		img = Image.open(path)
-		scaled_img = img.resize((CARD_W,CARD_H))
-		return ImageTk.PhotoImage(scaled_img)
-
-
 	def add_card(self, front_card_path, animation_info=None):
 		n = len(self.cards)
 		final_pos = (self.x + self.offset[0] * n, self.y + self.offset[1] * n)
 		start_pos = self.drawer.deck_location if animation_info else final_pos
 
-		front_img = self.scale_card(front_card_path)
-		back_img = self.scale_card(find_card_path('hidden','hidden'))
+		front_img = card_image(front_card_path)
+		back_img = card_image(find_card_path('hidden','hidden'))
 
 		card_obj = self.drawer.create_image(start_pos[0], start_pos[1], anchor='nw', image=back_img, state='hidden')
 
@@ -494,9 +484,6 @@ class Dealer():
 
 
 	def render_updates(self,content):
-		if not (sum(self.drawer.cards_to_deal) == 0 and self.drawer.done_dealing(-1)): return
-
-
 		if not self.has_revealed_hidden and content['turn_index'] == content['max_players']: 
 			self.has_revealed_hidden = True
 			first_card = content['dealer'][0]
@@ -507,6 +494,7 @@ class Dealer():
 
 		self.hand.render_updates(content['dealer'])
 
+		if not self.drawer.done_dealing(): return
 
 		self.drawer.itemconfigure(self.sum_label, text=content['dealer_sum'])
 		#notifications
@@ -526,7 +514,7 @@ class Dealer():
 		deck_percentange = content['deck'][0] / content['deck'][1]
 		fake_percentage = len(self.deck.cards)/self.fake_deck_cards
 		if deck_percentange < fake_percentage:
-			self.deck.cards.pop(-1)
+			self.drawer.delete(self.deck.cards.pop(-1).obj)
 		#								this means there was a shuffle between refreshes
 		elif len(self.deck.cards) != self.fake_deck_cards and (deck_percentange == 1 or (self.is_last_hand and not content['deck'][2] )): 
 			self.simulate_shuffle(deck_percentange)

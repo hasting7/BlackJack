@@ -2,6 +2,39 @@
 
 This document provides instructions on how to set up and play the Blackjack game.
 
+## In the works
+
+### 1. Animations and responsiveness
+- [x] Move network calls off the drawing thread
+- [x] Speed up dealing and discarding, and deal the dealer along with the players
+- [x] Remove discarded cards from the canvas and make the deck visibly shrink
+- [x] Load each card image once
+
+### 2. Server and networking
+- [ ] Clean up after disconnected players and add a turn timer
+- [ ] Add message boundaries (newline or length prefix)
+- [ ] Have the server set starting money and control who can start or end a hand
+- [ ] Make the server address configurable and allow names with spaces
+
+### 3. Game rules and state
+- [ ] Blackjack against dealer blackjack should push (it currently pays 2.5x)
+- [ ] Check for dealer blackjack with a ten showing, not only an Ace
+- [ ] `toggle_ready` should report success when it works
+- [x] Seat 0 should not be treated as "all seats" in `done_dealing`
+
+### 4. UI
+- [ ] Add Hit, Stand, Double and Ready buttons
+- [ ] Show server errors such as a rejected bet
+- [ ] Allow closing the window during a hand
+- [ ] Add a resizable layout and a join screen
+
+### 5. Setup and cleanup
+- [ ] Fix the run instructions (script name, `B` to bet, what `R` does)
+- [ ] Add tests
+- [ ] Separate build tools from runtime requirements
+
+---
+
 ## Prerequisites
 Before you begin, make sure you have the following installed on your system:
 
