@@ -4,15 +4,15 @@ from functools import lru_cache
 from math import sin, cos, radians, sqrt
 from time import sleep, time
 from Cards import Deck, find_card_path
-from Client import Player, ServerLink
+from Client import Player, ServerLink, DEFAULT_HOST
 from includes.StatusCodes import *
 from includes.VisualConstants import *
 from Animations import *
 from CustomCanvasObjects import *
 from tkinter import messagebox
-import sys
+import argparse, sys
 
-VIEW_DELTA = 0.2
+REDRAW_DELTA = 0.2     # how often the latest table is applied again, for what waits on cards landing
 
 
 # each card face is read from disk and resized once. needs the Tk window to exist
@@ -23,7 +23,7 @@ def card_image(path):
 
 
 class App(Tk):
-	def __init__(self, name, starting_money):
+	def __init__(self, name, host=DEFAULT_HOST, port=PORT, token=None):
 		super().__init__()
 		screen_width = self.winfo_screenwidth()
 		screen_height = self.winfo_screenheight()
@@ -31,13 +31,13 @@ class App(Tk):
 		user_action_height = 100
 
 		try:
-			self.player_client = Player(name,starting_money)
-		except Exception as e:
-			print("No Server Running / Cannot Connect")
-			raise e
-			exit(1)
+			self.player_client = Player(name, host, port, token)
+		except OSError as e:
+			self.destroy()
+			raise SystemExit("Cannot connect to %s:%d: %s"%(host, port, e))
 
-		self.server_link = ServerLink(self.player_client, VIEW_DELTA)
+		self.server_link = ServerLink(self.player_client)
+		self.print_rejoin_command()
 		self.ready_to_quit = False
 		self.round_going = True
 		self.animations = []
@@ -105,6 +105,7 @@ class App(Tk):
 
 	def start(self):
 		self.server_link.start()
+		content, last_draw = None, 0
 
 		while not self.ready_to_quit:
 			self.update_idletasks()
@@ -112,12 +113,30 @@ class App(Tk):
 
 			# apply whatever the server has sent since the last frame, never wait for it
 			while not self.server_link.updates.empty():
-				status, content = self.server_link.updates.get()
-				if status == SUCCESS:
+				kind, payload = self.server_link.updates.get()
+				if kind == 'view':
+					content, last_draw = payload, time()
 					self.render_updates(content)
+				elif kind == 'message':
+					print(payload, file=sys.stderr)
+				elif kind == 'rejoined':
+					# hands may have come and gone meanwhile, clear the table and let the next view rebuild it
+					self.table_can.reset()
+					content = None
+					if payload: print("Reconnected", file=sys.stderr)
+					else:
+						print("Reconnected as a new player, the old seat was released", file=sys.stderr)
+						self.print_rejoin_command()
 				else:
-					if status != CLOSED: print("Lost connection to server: %s"%content)
+					if kind != CLOSED:
+						print("Lost connection to server: %s"%payload, file=sys.stderr)
+						self.print_rejoin_command()
 					self.ready_to_quit = True
+
+			# highlights, sums and the deck pile catch up once cards have landed
+			if content and time() - last_draw >= REDRAW_DELTA:
+				last_draw = time()
+				self.render_updates(content)
 
 			for animation_i in range(len(self.animations) - 1, -1, -1):
 				status = self.animations[animation_i].iterate()
@@ -126,10 +145,18 @@ class App(Tk):
 
 
 			sleep(0.01)
+		self.player_client.close()
 		self.destroy()
 
-	def do_action(self, action):
-		self.server_link.actions.put(action)
+	# on stderr, the blackjack script throws stdout away
+	def print_rejoin_command(self):
+		print("To rejoin your seat: " + self.player_client.rejoin_command('VisualizedBoard.py'), file=sys.stderr)
+
+	def do_action(self, action, **fields):
+		try:
+			self.player_client.send(action, **fields)
+		except OSError:
+			print("Not connected, try again in a moment", file=sys.stderr)
 
 class UserActions(Frame):
 	def __init__(self, *args, **kwargs):
@@ -207,7 +234,7 @@ class UserActions(Frame):
 
 	def bet(self):
 		print('betting',self.bet_amount)
-		self.master.do_action('bet %d'%self.bet_amount)
+		self.master.do_action(BET, amount=self.bet_amount)
 
 	def render_updates(self,personal_money):
 		self.bank_label.config(text="${:,}".format(personal_money))
@@ -348,7 +375,7 @@ class Seat():
 			self.drawer.itemconfigure(self.turn_highlight, fill=color, outline=color)
 			self.drawer.itemconfigure(self.name_tag,fill=fg)
 			self.drawer.itemconfigure(self.card_area, fill=color)
-			self.drawer.itemconfigure(self.name_tag, text=content['name'])
+			self.drawer.itemconfigure(self.name_tag, text=content['name'] + (' (away)' if content['away'] else ''))
 
 			if content['active']:
 				self.drawer.itemconfigure(self.sum_hint_tag, text='/'.join([str(val) for val in content['sum']]))
@@ -535,13 +562,14 @@ class Dealer():
 
 if __name__ == '__main__':
 	from faker import Faker
-	from sys import argv
 
-	if len(argv) != 2:
-		name = Faker().first_name()
-	else:
-		name = sys.argv[1]
+	parser = argparse.ArgumentParser()
+	parser.add_argument('name', nargs='?')
+	parser.add_argument('--host', default=DEFAULT_HOST)
+	parser.add_argument('--port', type=int, default=PORT)
+	parser.add_argument('--token', help='get your seat back after a disconnect')
+	args = parser.parse_args()
 
-	app = App(name, 1_000)
+	app = App(args.name or Faker().first_name(), args.host, args.port, args.token)
 
 	app.start()

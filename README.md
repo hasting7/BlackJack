@@ -11,15 +11,16 @@ This document provides instructions on how to set up and play the Blackjack game
 - [x] Load each card image once
 
 ### 2. Server and networking
-- [ ] Clean up after disconnected players and add a turn timer
-- [ ] Add message boundaries (newline or length prefix)
-- [ ] Have the server set starting money and control who can start or end a hand
-- [ ] Make the server address configurable and allow names with spaces
+- [x] Clean up after disconnected players, let them rejoin, and add a turn timer
+- [x] Add message boundaries (newline or length prefix)
+- [x] Have the server set starting money and control who can start or end a hand
+- [x] Make the server address configurable and allow names with spaces
+- [x] Push table updates from the server instead of polling
 
 ### 3. Game rules and state
 - [ ] Blackjack against dealer blackjack should push (it currently pays 2.5x)
 - [ ] Check for dealer blackjack with a ten showing, not only an Ace
-- [ ] `toggle_ready` should report success when it works
+- [x] `toggle_ready` should report success when it works
 - [x] Seat 0 should not be treated as "all seats" in `done_dealing`
 
 ### 4. UI
@@ -38,7 +39,7 @@ This document provides instructions on how to set up and play the Blackjack game
 ## Prerequisites
 Before you begin, make sure you have the following installed on your system:
 
-- **Python** (version 3.6 or higher)
+- **Python** (version 3.7 or higher, 3.9 to run the tests)
 - **Git** (optional for cloning the repository)
 
 If you do not have Python installed, you can download it from the official site: [Python Downloads](https://www.python.org/downloads/).
@@ -126,6 +127,21 @@ If you do not have Python installed, you can download it from the official site:
      ```sh
      python VisualizedBoard.py
      ```
+
+Run `python3 Server.py [port]` to host a table. To connect somewhere other than the default server:
+
+```sh
+python VisualizedBoard.py YourName --host 127.0.0.1 --port 6000
+```
+
+The client and server must be on the same version.
+
+### Hosting and Disconnects
+
+- The first player to join is the host, and only the host can start or end a hand. A finished hand ends by itself after 10 seconds.
+- You have 30 seconds to act on your turn, after which you stand.
+- If your connection drops, the game reconnects by itself. Your seat and money are held for 45 seconds, and you stand on any turn that comes up meanwhile.
+- If you closed the game, rejoin with the `--token` command it printed in the terminal.
 
 ### Game Controls
 

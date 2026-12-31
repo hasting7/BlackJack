@@ -17,6 +17,7 @@ class PlayerData():
 		self.in_hand = False
 
 		self.ready = False
+		self.away = False      # disconnected, the seat is only being held
 
 	def share_hand(self):
 		cards = []
@@ -270,8 +271,9 @@ class BlackJackTable():
 		return True
 
 	def bet(self, player_id, amount):
+		if self.players[player_id].in_hand: return False   # the stake is fixed once the cards are out
 		if amount != 0:
-			if self.players[player_id].in_hand or self.players[player_id].money < amount or amount < self.min_bet: return False
+			if self.players[player_id].money < amount or amount < self.min_bet: return False
 		else:
 			self.players[player_id].ready = False
 
@@ -287,11 +289,17 @@ class BlackJackTable():
 		if not ready and not self.players[player_id].has_a_bet(): return False # cannot ready if no bet
 
 		self.players[player_id].ready = not ready
+		self.maybe_start()
+		return True
+
+	def maybe_start(self):
+		"""Start a hand if enough of the players who can bet are ready."""
+		if self.in_progress: return
 
 		count_ready = 0
 		count_active = 0
 		for player_id in self.seats:
-			if player_id:
+			if player_id and not self.players[player_id].away:
 				player_obj = self.players[player_id]
 				if player_obj.ready: count_ready += 1
 				if player_obj.money > self.min_bet: count_active += 1
