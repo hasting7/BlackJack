@@ -3,7 +3,7 @@ import socket, datetime, sys, json, os, time, threading, queue, shlex, argparse
 from Cards import terminal_name
 # from VisualisedBoard import App
 
-DEFAULT_HOST = '3.16.51.175'
+DEFAULT_HOST = '100.85.243.84'
 RECONNECT_FOR = SEAT_HOLD + IDLE_TIMEOUT   # the server may take that long to notice we dropped
 
 
