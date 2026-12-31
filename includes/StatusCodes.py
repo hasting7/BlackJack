@@ -1,7 +1,9 @@
 
 PORT = 6000
-MAX_THREADS = 6
-BUFFER_SIZE = 2048
+
+SEAT_HOLD = 45        # seconds a dropped player's seat and money are kept for them
+PING_INTERVAL = 5     # how often a client says it is still there
+IDLE_TIMEOUT = 15     # silence for this long, either way, means the connection is dead
 
 # status codes
 ILLEGAL = '400'
@@ -13,6 +15,7 @@ CLOSED  = '100'
 
 # actions 
 JOIN = 'join'
+PING = 'ping'
 LEAVE = 'leave'
 VIEW = 'view'
 START = 'start'

@@ -1,12 +1,6 @@
 #!/bin/bash
+# usage: blackjack [name] [--host ADDRESS] [--port PORT] [--token TOKEN]
 
-cd $(dirname "$0")
+cd "$(dirname "$0")"
 
-name=$1
-
-if [ $# -ne 1 ]; then
-	echo "USAGE: blackjack {username}"
-	name='unknown'
-fi
-
-python3 VisualizedBoard.py $name > /dev/null 
+python3 VisualizedBoard.py "$@" > /dev/null

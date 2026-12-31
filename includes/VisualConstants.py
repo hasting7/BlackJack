@@ -1,7 +1,8 @@
 W,H = (1200, 600)
 SEATS = 6
-DEAL_SPEED = 0.3
-DELAY = 0.25
+DEAL_SPEED = 0.18     # seconds for one card to travel from the deck
+DELAY = 0.08          # seconds between the start of one dealt card and the next
+DISCARD_SPEED = 0.25
 
 scale = 170/120
 CARD_W = 90
